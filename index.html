@@ -8,7 +8,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=7">
+<link rel="stylesheet" href="style.css?v=8">
 <script src="chart.umd.js"></script>
 </head>
 <body>
@@ -42,9 +42,10 @@
   <section id="tab-chart" class="tab">
     <div class="row">
       <div class="seg" id="chart-range">
-        <button data-r="2">48 h</button><button data-r="7" class="on">7 j</button><button data-r="30">30 j</button><button data-r="365">1 an</button><button data-r="0">Tout</button>
+        <button data-r="1">Jour</button><button data-r="7" class="on">7 j</button><button data-r="30">30 j</button><button data-r="365">1 an</button><button data-r="0">Tout</button>
       </div>
     </div>
+    <div class="row daynav" id="day-nav" hidden><button id="day-prev">‹</button><span id="day-label"></span><button id="day-next">›</button></div>
     <h3 class="chart-title">Pièces</h3>
     <div class="chart-wrap tall"><canvas id="chart"></canvas></div>
     <div class="legend" id="chart-legend"></div>
@@ -128,6 +129,6 @@
   <button data-tab="settings">Réglages</button>
 </nav>
 
-<script src="app.js?v=7"></script>
+<script src="app.js?v=8"></script>
 </body>
 </html>

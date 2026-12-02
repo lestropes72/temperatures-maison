@@ -63,3 +63,6 @@ nav.bottom button.on{color:var(--accent);font-weight:600}
 .chart-wrap.small-chart{height:200px}
 .chart-wrap.tall{height:380px}
 .legend b{color:var(--text);font-weight:600}
+.daynav{justify-content:space-between;align-items:center}
+.daynav span{font-weight:600}
+.daynav button:disabled{opacity:.35}

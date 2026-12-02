@@ -255,7 +255,7 @@ function renderEventLists() {
 }
 
 /* ---------- rendu : Courbes ---------- */
-let charts = [], range = 7, chartRun = 0;
+let charts = [], range = 7, chartRun = 0, dayOffset = 0;
 const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 const bandsPlugin = {
   id: 'bands',
@@ -289,12 +289,13 @@ const bandsPlugin = {
 };
 function xTick(v, spanDays) {
   const d = new Date(v * 1000);
+  if (spanDays <= 1.01) return d.getHours() + 'h';
   if (spanDays <= 2.5) return d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
   if (spanDays <= 60) return d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' });
   return d.toLocaleDateString('fr-FR', { month: 'short', year: '2-digit' });
 }
 async function seriesFor(s, begin, end, span) {
-  if (span <= 31) return (await hourly(s, begin, end)).map(r => ({ x: r[0], y: r[1] }));
+  if (span <= 31) return (await hourly(s, begin, Math.min(end, now()))).map(r => ({ x: r[0], y: r[1] }));
   return store.get('daily_' + s.key, { rows: [] }).rows.filter(r => r[0] >= begin).map(r => ({ x: r[0], y: r[1] }));
 }
 const ROOM_COLORS = ['#4f8cff', '#c77dff', '#f2c94c', '#ff6b9a', '#56ccf2'];
@@ -303,11 +304,18 @@ async function renderChart() {
   const ss = sensors();
   if (!ss.length) { $('#chart-note').textContent = 'Connecte Netatmo dans Réglages.'; return; }
   const run = ++chartRun;
-  const end = now(), oldest = Math.min(...ss.map(s => s.setup || end - 365 * DAY));
-  const begin = range ? end - range * DAY : oldest;
+  const t = now(), oldest = Math.min(...ss.map(s => s.setup || t - 365 * DAY));
+  let begin, end;
+  if (range === 1) {   // une journée calendaire, de 0 h à 24 h
+    const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - dayOffset);
+    begin = d.getTime() / 1000; const e = new Date(d); e.setDate(e.getDate() + 1); end = e.getTime() / 1000;
+    $('#day-label').textContent = dayOffset === 0 ? "Aujourd'hui" : dayOffset === 1 ? 'Hier' : (x => x.charAt(0).toUpperCase() + x.slice(1))(d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }));
+    $('#day-next').disabled = dayOffset === 0;
+  } else { end = t; begin = range ? t - range * DAY : oldest; }
+  $('#day-nav').hidden = range !== 1;
   const span = (end - begin) / DAY;
   let outPts, note = span > 31 ? 'Moyennes journalières.' : '';
-  if (span <= 31) outPts = store.get('out', { h: [] }).h.filter(r => r[0] >= begin).map(r => ({ x: r[0], y: r[1] }));
+  if (span <= 31) outPts = store.get('out', { h: [] }).h.filter(r => r[0] >= begin && r[0] <= end).map(r => ({ x: r[0], y: r[1] }));
   else outPts = [...outdoorDaily().entries()].map(([k, v]) => ({ x: dayStart(k), y: v })).filter(p => p.x >= begin).sort((a, b) => a.x - b.x);
   const datasets = [];
   for (let i = 0; i < ss.length; i++) {
@@ -329,7 +337,8 @@ async function renderChart() {
     layout: { padding: { top } },
     interaction: { mode: 'index', axis: 'x', intersect: false },
     scales: {
-      x: { type: 'linear', min: begin, max: end, ticks: { color: css('--muted'), maxTicksLimit: 6, callback: v => xTick(v, span) }, grid: { color: css('--line') } },
+      x: { type: 'linear', min: begin, max: end, ticks: { color: css('--muted'), maxTicksLimit: range === 1 ? 9 : 6, maxRotation: 0, callback: v => xTick(v, span) }, grid: { color: css('--line') },
+           afterBuildTicks: sc => { if (range === 1) { const tk = []; for (let v = begin; v <= end; v += 3 * HOUR) tk.push({ value: v }); sc.ticks = tk; } } },
       y: yAxis,
     },
     plugins: { bands: { strips }, legend: { display: false }, tooltip: { callbacks: { title: it => it.length ? fmtDT(it[0].parsed.x) : '', label: it => `${it.dataset.label} : ${it.parsed.y.toFixed(1)}°` } } },
@@ -431,8 +440,10 @@ function bind() {
   $('#btn-fire').onclick = () => toggle('fire');
   document.querySelectorAll('#chart-range button').forEach(b => b.onclick = () => {
     document.querySelectorAll('#chart-range button').forEach(x => x.classList.toggle('on', x === b));
-    range = Number(b.dataset.r); renderChart();
+    range = Number(b.dataset.r); dayOffset = 0; renderChart();
   });
+  $('#day-prev').onclick = () => { dayOffset++; renderChart(); };
+  $('#day-next').onclick = () => { if (dayOffset > 0) { dayOffset--; renderChart(); } };
   $('#cmp-module').onchange = (e) => { store.set('sel#cmp-module', e.target.value); renderCompare(); };
   for (const id of ['#cmp-mode', '#cmp-milestone', '#cmp-from', '#cmp-to']) $(id).onchange = renderCompare;
   $('#cfg-id').value = cfg.id; $('#cfg-secret').value = cfg.secret;
