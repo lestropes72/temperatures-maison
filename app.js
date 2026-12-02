@@ -258,13 +258,19 @@ const bandsPlugin = {
   beforeDatasetsDraw(c) {
     const x = c.scales.x, a = c.chartArea, ctx = c.ctx, opt = c.options.plugins.bands || {};
     ctx.save();
-    for (const [kind, color] of [['geo', css('--geo-band')], ['fire', css('--fire-band')]]) {
-      ctx.fillStyle = color;
+    const rows = [['geo', css('--geo-band'), css('--geo'), 'Géo'], ['fire', css('--fire-band'), css('--fire'), 'Chem.']];
+    rows.forEach(([kind, band, solid, label], i) => {
+      const y = a.top - 30 + i * 11;
+      ctx.fillStyle = css('--panel2'); ctx.fillRect(a.left, y, a.right - a.left, 8);
+      ctx.fillStyle = css('--muted'); ctx.font = '10px system-ui'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+      ctx.fillText(label, a.left - 4, y + 4);
       for (const [s, e] of intervals(kind, x.min, x.max)) {
-        const p1 = x.getPixelForValue(s), p2 = x.getPixelForValue(e);
-        ctx.fillRect(p1, a.top, Math.max(1, p2 - p1), a.bottom - a.top);
+        const p1 = x.getPixelForValue(s), p2 = x.getPixelForValue(e), w = Math.max(2, p2 - p1);
+        ctx.fillStyle = band; ctx.fillRect(p1, a.top, w, a.bottom - a.top);
+        ctx.fillStyle = solid; ctx.fillRect(p1, y, w, 8);
       }
-    }
+    });
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
     ctx.strokeStyle = css('--accent'); ctx.setLineDash([4, 4]); ctx.fillStyle = css('--accent'); ctx.font = '11px system-ui';
     for (const m of milestones) {
       const t = dayStart(m.date); if (t < x.min || t > x.max) continue;
@@ -285,10 +291,10 @@ async function seriesFor(s, begin, end, span) {
   if (span <= 31) return (await hourly(s, begin, end)).map(r => ({ x: r[0], y: r[1] }));
   return store.get('daily_' + s.key, { rows: [] }).rows.filter(r => r[0] >= begin).map(r => ({ x: r[0], y: r[1] }));
 }
+const ROOM_COLORS = ['#4f8cff', '#c77dff', '#f2c94c', '#ff6b9a', '#56ccf2'];
 async function renderChart() {
   const ss = sensors();
-  const box = $('#charts');
-  if (!ss.length) { box.innerHTML = '<p class="muted">Connecte Netatmo dans Réglages.</p>'; return; }
+  if (!ss.length) { $('#chart-note').textContent = 'Connecte Netatmo dans Réglages.'; return; }
   const run = ++chartRun;
   const end = now(), oldest = Math.min(...ss.map(s => s.setup || end - 365 * DAY));
   const begin = range ? end - range * DAY : oldest;
@@ -296,34 +302,31 @@ async function renderChart() {
   let outPts, note = span > 31 ? 'Moyennes journalières.' : '';
   if (span <= 31) outPts = store.get('out', { h: [] }).h.filter(r => r[0] >= begin).map(r => ({ x: r[0], y: r[1] }));
   else outPts = [...outdoorDaily().entries()].map(([k, v]) => ({ x: dayStart(k), y: v })).filter(p => p.x >= begin).sort((a, b) => a.x - b.x);
-  const series = [];
-  for (const s of ss) {
-    try { series.push(await seriesFor(s, begin, end, span)); } catch (e) { series.push([]); note = e.message; }
+  const datasets = [];
+  for (let i = 0; i < ss.length; i++) {
+    let pts = [];
+    try { pts = await seriesFor(ss[i], begin, end, span); } catch (e) { note = e.message; }
     if (run !== chartRun) return;
+    const c = ROOM_COLORS[i % ROOM_COLORS.length];
+    datasets.push({ label: ss[i].name, data: pts, borderColor: c, backgroundColor: c, borderWidth: 2, pointRadius: 0, tension: .25, spanGaps: 2 * DAY });
   }
-  // même échelle verticale pour toutes les pièces, pour comparer d'un coup d'oeil
-  const ys = [...series.flat(), ...outPts].map(p => p.y).filter(Number.isFinite);
-  const yMin = ys.length ? Math.floor(Math.min(...ys)) - 1 : 0, yMax = ys.length ? Math.ceil(Math.max(...ys)) + 1 : 25;
-  charts.forEach(c => c.destroy()); charts = [];
-  box.innerHTML = ss.map((s, i) => `<h3 class="chart-title">${esc(s.name)} <span class="muted" data-cur="${i}"></span></h3><div class="chart-wrap small-chart"><canvas id="chart-${i}"></canvas></div>`).join('');
-  ss.forEach((s, i) => {
-    const pts = series[i], last = pts.length ? pts[pts.length - 1].y : null;
-    box.querySelector(`[data-cur="${i}"]`).textContent = last != null ? (span <= 31 ? 'actuel ' : 'dernier jour ') + last.toFixed(1) + '°' : '';
-    const data = { datasets: [
-      { label: s.name, data: pts, borderColor: css('--in'), backgroundColor: css('--in'), borderWidth: 2, pointRadius: 0, tension: .25, spanGaps: 2 * DAY },
-      { label: 'Extérieur (météo)', data: outPts, borderColor: css('--out'), backgroundColor: css('--out'), borderWidth: 1.5, borderDash: [5, 4], pointRadius: 0, tension: .25 },
-    ] };
-    const options = {
-      responsive: true, maintainAspectRatio: false, animation: false, parsing: false,
-      interaction: { mode: 'nearest', axis: 'x', intersect: false },
-      scales: {
-        x: { type: 'linear', min: begin, max: end, ticks: { color: css('--muted'), maxTicksLimit: 6, callback: v => xTick(v, span) }, grid: { color: css('--line') } },
-        y: { min: yMin, max: yMax, ticks: { color: css('--muted'), callback: v => v + '°' }, grid: { color: css('--line') } },
-      },
-      plugins: { legend: { display: false }, tooltip: { callbacks: { title: it => it.length ? fmtDT(it[0].parsed.x) : '', label: it => `${it.dataset.label} : ${it.parsed.y.toFixed(1)}°` } } },
-    };
-    charts.push(new Chart($('#chart-' + i), { type: 'line', data, options, plugins: [bandsPlugin] }));
-  });
+  datasets.push({ label: 'Dehors (météo)', data: outPts, borderColor: css('--out'), backgroundColor: css('--out'), borderWidth: 1.5, borderDash: [5, 4], pointRadius: 0, tension: .25 });
+  $('#chart-legend').innerHTML = datasets.map(d => {
+    const last = d.data.length ? d.data[d.data.length - 1].y : null;
+    return `<span><i class="sw" style="background:${d.borderColor}"></i>${esc(d.label)}${last != null ? ' <b>' + last.toFixed(1) + '°</b>' : ''}</span>`;
+  }).join('') + '<span><i class="sw sw-geo"></i>Géothermie</span><span><i class="sw sw-fire"></i>Cheminée</span>';
+  const options = {
+    responsive: true, maintainAspectRatio: false, animation: false, parsing: false,
+    layout: { padding: { top: 34 } },
+    interaction: { mode: 'index', axis: 'x', intersect: false },
+    scales: {
+      x: { type: 'linear', min: begin, max: end, ticks: { color: css('--muted'), maxTicksLimit: 6, callback: v => xTick(v, span) }, grid: { color: css('--line') } },
+      y: { ticks: { color: css('--muted'), callback: v => v + '°' }, grid: { color: css('--line') } },
+    },
+    plugins: { legend: { display: false }, tooltip: { callbacks: { title: it => it.length ? fmtDT(it[0].parsed.x) : '', label: it => `${it.dataset.label} : ${it.parsed.y.toFixed(1)}°` } } },
+  };
+  charts.forEach(c => c.destroy());
+  charts = [new Chart($('#chart'), { type: 'line', data: { datasets }, options, plugins: [bandsPlugin] })];
   $('#chart-note').textContent = note;
 }
 

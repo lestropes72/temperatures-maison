@@ -61,3 +61,5 @@ nav.bottom button.on{color:var(--accent);font-weight:600}
 .chart-title{font-size:15px;margin:16px 0 0;font-weight:600}
 .chart-title .muted{font-weight:400;font-size:13px}
 .chart-wrap.small-chart{height:200px}
+.chart-wrap.tall{height:380px}
+.legend b{color:var(--text);font-weight:600}
