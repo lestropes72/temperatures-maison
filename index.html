@@ -8,7 +8,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="style.css?v=6">
 <script src="chart.umd.js"></script>
 </head>
 <body>
@@ -45,8 +45,11 @@
         <button data-r="2">48 h</button><button data-r="7" class="on">7 j</button><button data-r="30">30 j</button><button data-r="365">1 an</button><button data-r="0">Tout</button>
       </div>
     </div>
+    <h3 class="chart-title">Pièces</h3>
     <div class="chart-wrap tall"><canvas id="chart"></canvas></div>
     <div class="legend" id="chart-legend"></div>
+    <h3 class="chart-title">Dehors <span class="muted">météo publique</span></h3>
+    <div class="chart-wrap small-chart"><canvas id="chart-out"></canvas></div>
     <p class="muted small" id="chart-note"></p>
   </section>
 
@@ -120,6 +123,6 @@
   <button data-tab="settings">Réglages</button>
 </nav>
 
-<script src="app.js?v=5"></script>
+<script src="app.js?v=6"></script>
 </body>
 </html>

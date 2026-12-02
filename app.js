@@ -263,13 +263,15 @@ const bandsPlugin = {
     const rows = [['geo', css('--geo-band'), css('--geo'), 'Géo'], ['fire', css('--fire-band'), css('--fire'), 'Chem.']];
     rows.forEach(([kind, band, solid, label], i) => {
       const y = a.top - 30 + i * 11;
-      ctx.fillStyle = css('--panel2'); ctx.fillRect(a.left, y, a.right - a.left, 8);
-      ctx.fillStyle = css('--muted'); ctx.font = '10px system-ui'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
-      ctx.fillText(label, a.left - 4, y + 4);
+      if (opt.strips) {
+        ctx.fillStyle = css('--panel2'); ctx.fillRect(a.left, y, a.right - a.left, 8);
+        ctx.fillStyle = css('--muted'); ctx.font = '10px system-ui'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+        ctx.fillText(label, a.left - 4, y + 4);
+      }
       for (const [s, e] of intervals(kind, x.min, x.max)) {
         const p1 = x.getPixelForValue(s), p2 = x.getPixelForValue(e), w = Math.max(2, p2 - p1);
         ctx.fillStyle = band; ctx.fillRect(p1, a.top, w, a.bottom - a.top);
-        ctx.fillStyle = solid; ctx.fillRect(p1, y, w, 8);
+        if (opt.strips) { ctx.fillStyle = solid; ctx.fillRect(p1, y, w, 8); }
       }
     });
     ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
@@ -295,7 +297,7 @@ async function seriesFor(s, begin, end, span) {
 }
 const ROOM_COLORS = ['#4f8cff', '#c77dff', '#f2c94c', '#ff6b9a', '#56ccf2'];
 async function renderChart() {
-  if (!$('#chart') || !$('#chart-legend')) return;
+  if (!$('#chart') || !$('#chart-out') || !$('#chart-legend')) return;
   const ss = sensors();
   if (!ss.length) { $('#chart-note').textContent = 'Connecte Netatmo dans Réglages.'; return; }
   const run = ++chartRun;
@@ -313,23 +315,28 @@ async function renderChart() {
     const c = ROOM_COLORS[i % ROOM_COLORS.length];
     datasets.push({ label: ss[i].name, data: pts, borderColor: c, backgroundColor: c, borderWidth: 2, pointRadius: 0, tension: .25, spanGaps: 2 * DAY });
   }
-  datasets.push({ label: 'Dehors (météo)', data: outPts, borderColor: css('--out'), backgroundColor: css('--out'), borderWidth: 1.5, borderDash: [5, 4], pointRadius: 0, tension: .25 });
-  $('#chart-legend').innerHTML = datasets.map(d => {
+  const outSet = { label: 'Dehors (météo)', data: outPts, borderColor: css('--out'), backgroundColor: css('--out'), borderWidth: 2, pointRadius: 0, tension: .25 };
+  $('#chart-legend').innerHTML = [...datasets, outSet].map(d => {
     const last = d.data.length ? d.data[d.data.length - 1].y : null;
     return `<span><i class="sw" style="background:${d.borderColor}"></i>${esc(d.label)}${last != null ? ' <b>' + last.toFixed(1) + '°</b>' : ''}</span>`;
   }).join('') + '<span><i class="sw sw-geo"></i>Géothermie</span><span><i class="sw sw-fire"></i>Cheminée</span>';
-  const options = {
+  // axe Y de largeur fixe pour que les deux graphiques restent alignés
+  const yAxis = { grace: '3%', ticks: { color: css('--muted'), callback: v => Number(v).toFixed(Number.isInteger(v) ? 0 : 1) + '°' }, grid: { color: css('--line') }, afterFit: sc => { sc.width = 44; } };
+  const mkOptions = (strips, top) => ({
     responsive: true, maintainAspectRatio: false, animation: false, parsing: false,
-    layout: { padding: { top: 34 } },
+    layout: { padding: { top } },
     interaction: { mode: 'index', axis: 'x', intersect: false },
     scales: {
       x: { type: 'linear', min: begin, max: end, ticks: { color: css('--muted'), maxTicksLimit: 6, callback: v => xTick(v, span) }, grid: { color: css('--line') } },
-      y: { ticks: { color: css('--muted'), callback: v => v + '°' }, grid: { color: css('--line') } },
+      y: yAxis,
     },
-    plugins: { legend: { display: false }, tooltip: { callbacks: { title: it => it.length ? fmtDT(it[0].parsed.x) : '', label: it => `${it.dataset.label} : ${it.parsed.y.toFixed(1)}°` } } },
-  };
+    plugins: { bands: { strips }, legend: { display: false }, tooltip: { callbacks: { title: it => it.length ? fmtDT(it[0].parsed.x) : '', label: it => `${it.dataset.label} : ${it.parsed.y.toFixed(1)}°` } } },
+  });
   charts.forEach(c => c.destroy());
-  charts = [new Chart($('#chart'), { type: 'line', data: { datasets }, options, plugins: [bandsPlugin] })];
+  charts = [
+    new Chart($('#chart'), { type: 'line', data: { datasets }, options: mkOptions(true, 34), plugins: [bandsPlugin] }),
+    new Chart($('#chart-out'), { type: 'line', data: { datasets: [outSet] }, options: mkOptions(false, 6), plugins: [bandsPlugin] }),
+  ];
   $('#chart-note').textContent = note;
 }
 
