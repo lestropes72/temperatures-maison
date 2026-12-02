@@ -22,6 +22,8 @@ const now = () => Math.floor(Date.now() / 1000);
 const uid = () => Math.random().toString(36).slice(2, 10);
 
 function setStatus(t) { $('#status').textContent = t || ''; }
+window.addEventListener('error', (e) => setStatus('Erreur : ' + (e.message || 'inconnue')));
+window.addEventListener('unhandledrejection', (e) => setStatus('Erreur : ' + ((e.reason && e.reason.message) || 'inconnue')));
 function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 const fmtDT = (ts) => new Date(ts * 1000).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' });
 const fmtD = (ts) => new Date(ts * 1000).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' });
@@ -195,7 +197,7 @@ async function syncAll() {
     setStatus('À jour ' + new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }));
     renderChart(); renderCompare();
   } catch (e) {
-    setStatus(e.message);
+    setStatus(e.message || 'Erreur de mise à jour');
     if (/Failed to fetch|NetworkError|Load failed/i.test(e.message)) setStatus('Réseau ou Netatmo injoignable');
   } finally { syncing = false; }
 }
@@ -293,6 +295,7 @@ async function seriesFor(s, begin, end, span) {
 }
 const ROOM_COLORS = ['#4f8cff', '#c77dff', '#f2c94c', '#ff6b9a', '#56ccf2'];
 async function renderChart() {
+  if (!$('#chart') || !$('#chart-legend')) return;
   const ss = sensors();
   if (!ss.length) { $('#chart-note').textContent = 'Connecte Netatmo dans Réglages.'; return; }
   const run = ++chartRun;
