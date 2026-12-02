@@ -298,7 +298,6 @@ async function renderChart() {
       note = 'Moyennes journalières.';
     }
   } catch (e) { note = e.message; }
-  if (s.type === 'NAModule1') note += ' Ce module est déclaré "extérieur" chez Netatmo. Vérifie qu\'il est bien dehors.';
   $('#chart-note').textContent = note;
   const data = { datasets: [
     { label: s.name, data: inPts, borderColor: css('--in'), backgroundColor: css('--in'), borderWidth: 2, pointRadius: 0, tension: .25, spanGaps: 2 * DAY },
@@ -374,7 +373,7 @@ function fillSelects() {
   const ss = sensors();
   for (const sel of ['#chart-module', '#cmp-module']) {
     const el = $(sel), cur = el.value || store.get('sel' + sel, '');
-    el.innerHTML = ss.map(s => `<option value="${esc(s.key)}">${esc(s.name)}${s.type === 'NAModule1' ? ' (ext.)' : ''}</option>`).join('');
+    el.innerHTML = ss.map(s => `<option value="${esc(s.key)}">${esc(s.name)}</option>`).join('');
     if (ss.some(s => s.key === cur)) el.value = cur;
   }
   const m = $('#cmp-milestone'), cur = m.value;
