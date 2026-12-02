@@ -8,7 +8,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=6">
+<link rel="stylesheet" href="style.css?v=7">
 <script src="chart.umd.js"></script>
 </head>
 <body>
@@ -84,6 +84,11 @@
       <button id="btn-sync">Mettre à jour les données</button>
     </div>
 
+    <h2>Noms des capteurs</h2>
+    <p class="small muted">Laisse vide pour garder le nom Netatmo.</p>
+    <div id="names"></div>
+    <button id="names-save">Enregistrer les noms</button>
+
     <h2>Repères</h2>
     <p class="small muted">Une date clé, par exemple la mise en service de la géothermie.</p>
     <div class="row">
@@ -123,6 +128,6 @@
   <button data-tab="settings">Réglages</button>
 </nav>
 
-<script src="app.js?v=6"></script>
+<script src="app.js?v=7"></script>
 </body>
 </html>

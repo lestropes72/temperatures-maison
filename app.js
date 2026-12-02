@@ -17,7 +17,9 @@ let cfg = store.get('cfg', { id: '', secret: '' });
 let tok = store.get('tok', null);           // {access, refresh, exp}
 let events = store.get('events', []);       // {id, kind:'geo'|'fire', on, off|null, src:'manual'}
 let milestones = store.get('ms', []);       // {id, date:'YYYY-MM-DD', label}
-let station = store.get('station', null);   // {devices:[...], lat, lon}
+let station = store.get('station', null);
+let names = store.get('names', {});         // noms choisis dans l'appli : {cléCapteur: nom}
+const nm = (key, fallback) => (names[key] && names[key].trim()) || fallback;   // {devices:[...], lat, lon}
 const now = () => Math.floor(Date.now() / 1000);
 const uid = () => Math.random().toString(36).slice(2, 10);
 
@@ -104,9 +106,9 @@ function sensors() {
   if (!station) return [];
   const out = [];
   for (const d of station.devices) {
-    out.push({ key: d.id, dev: d.id, mod: null, name: d.name, type: d.type, setup: d.setup });
+    out.push({ key: d.id, dev: d.id, mod: null, name: nm(d.id, d.name), orig: d.name, type: d.type, setup: d.setup });
     for (const m of d.modules) if (m.type === 'NAModule1' || m.type === 'NAModule4')
-      out.push({ key: d.id + '|' + m.id, dev: d.id, mod: m.id, name: m.name, type: m.type, setup: m.setup || d.setup });
+      out.push({ key: d.id + '|' + m.id, dev: d.id, mod: m.id, name: nm(d.id + '|' + m.id, m.name), orig: m.name, type: m.type, setup: m.setup || d.setup });
   }
   return out;
 }
@@ -187,7 +189,7 @@ async function syncAll() {
   try {
     setStatus('Mise à jour…');
     await loadStation();
-    renderNow(); fillSelects();
+    renderNow(); fillSelects(); renderNames();
     const ss = sensors();
     for (let i = 0; i < ss.length; i++) { setStatus(`Historique ${i + 1}/${ss.length}…`); await syncDaily(ss[i]); }
     const oldest = Math.min(...ss.map(s => s.setup || now()));
@@ -230,7 +232,7 @@ function renderNow() {
   if (!station) { el.innerHTML = '<p class="muted">Connecte Netatmo dans Réglages.</p>'; return; }
   const cards = [];
   for (const d of station.devices) {
-    const all = [{ name: d.name, type: d.type, dash: d.dash }, ...d.modules.filter(m => m.type !== 'NAModule3' && m.type !== 'NAModule2')];
+    const all = [{ name: nm(d.id, d.name), type: d.type, dash: d.dash }, ...d.modules.filter(m => m.type !== 'NAModule3' && m.type !== 'NAModule2').map(m => ({ ...m, name: nm(d.id + '|' + m.id, m.name) }))];
     for (const m of all) {
       const t = m.dash && m.dash.Temperature;
       const sub = [];
@@ -392,6 +394,18 @@ function renderCompare() {
   } });
 }
 
+/* ---------- noms des capteurs ---------- */
+function renderNames() {
+  const el = $('#names'); if (!el) return;
+  const ss = sensors();
+  el.innerHTML = ss.length ? ss.map(s => `<label>Nom Netatmo : ${esc(s.orig)}<input data-name="${esc(s.key)}" value="${esc(names[s.key] || '')}" placeholder="${esc(s.orig)}"></label>`).join('') : '<p class="muted small">Connecte Netatmo d\'abord.</p>';
+}
+function saveNames() {
+  document.querySelectorAll('[data-name]').forEach(i => { const v = i.value.trim(); if (v) names[i.dataset.name] = v; else delete names[i.dataset.name]; });
+  store.set('names', names); renderNow(); fillSelects(); renderChart(); renderCompare();
+  setStatus('Noms enregistrés');
+}
+
 /* ---------- sélecteurs ---------- */
 function fillSelects() {
   const ss = sensors();
@@ -425,6 +439,7 @@ function bind() {
   $('#redirect-uri').textContent = REDIRECT;
   $('#btn-connect').onclick = startLogin;
   $('#btn-sync').onclick = syncAll;
+  $('#names-save').onclick = saveNames;
   $('#btn-logout').onclick = () => { if (confirm('Oublier la connexion Netatmo sur ce téléphone ?')) { tok = null; store.del('tok'); setStatus('Netatmo déconnecté.'); } };
   $('#ms-add').onclick = () => {
     const date = $('#ms-date').value, label = $('#ms-label').value.trim();
@@ -463,7 +478,7 @@ function bind() {
 async function init() {
   bind();
   await handleRedirect();
-  renderToggles(); renderEventLists(); renderNow(); fillSelects();
+  renderToggles(); renderEventLists(); renderNow(); fillSelects(); renderNames();
   setInterval(renderToggles, 60000);
   if (tok) {
     const last = store.get('lastSync', 0);
