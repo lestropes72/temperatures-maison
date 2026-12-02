@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Températures maison</title>
+<meta name="theme-color" content="#14161a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+<script src="chart.umd.js"></script>
+</head>
+<body>
+<header class="top">
+  <h1>Températures maison</h1>
+  <span id="status" class="status"></span>
+</header>
+
+<main>
+  <!-- MAINTENANT -->
+  <section id="tab-now" class="tab active">
+    <div class="toggles">
+      <button id="btn-geo" class="toggle geo">
+        <span class="t-label">Géothermie</span>
+        <span class="t-state">Éteinte</span>
+        <span class="t-since"></span>
+      </button>
+      <button id="btn-fire" class="toggle fire">
+        <span class="t-label">Cheminée</span>
+        <span class="t-state">Éteinte</span>
+        <span class="t-since"></span>
+      </button>
+    </div>
+    <h2>Relevés actuels</h2>
+    <div id="current" class="cards"><p class="muted">Connecte Netatmo dans Réglages.</p></div>
+    <h2>Derniers événements</h2>
+    <ul id="last-events" class="events"></ul>
+  </section>
+
+  <!-- COURBES -->
+  <section id="tab-chart" class="tab">
+    <div class="row">
+      <select id="chart-module"></select>
+      <div class="seg" id="chart-range">
+        <button data-r="2">48 h</button><button data-r="7" class="on">7 j</button><button data-r="30">30 j</button><button data-r="365">1 an</button><button data-r="0">Tout</button>
+      </div>
+    </div>
+    <div class="chart-wrap"><canvas id="chart"></canvas></div>
+    <div class="legend">
+      <span><i class="sw sw-in"></i>Pièce</span>
+      <span><i class="sw sw-out"></i>Extérieur (météo publique)</span>
+      <span><i class="sw sw-geo"></i>Géothermie</span>
+      <span><i class="sw sw-fire"></i>Cheminée</span>
+    </div>
+    <p class="muted small" id="chart-note"></p>
+  </section>
+
+  <!-- COMPARER -->
+  <section id="tab-compare" class="tab">
+    <div class="row">
+      <select id="cmp-module"></select>
+      <select id="cmp-mode">
+        <option value="state">Par état du jour</option>
+        <option value="milestone">Avant / après un repère</option>
+      </select>
+      <select id="cmp-milestone" hidden></select>
+    </div>
+    <div class="row">
+      <label class="small">Du <input type="date" id="cmp-from"></label>
+      <label class="small">au <input type="date" id="cmp-to"></label>
+    </div>
+    <div id="cmp-table"></div>
+    <div class="chart-wrap"><canvas id="scatter"></canvas></div>
+    <p class="muted small">Chaque point est une journée. Plus un point est haut pour une même température dehors, plus la maison est chaude. L'écart intérieur moins extérieur aide à comparer des jours où il ne faisait pas le même temps.</p>
+  </section>
+
+  <!-- REGLAGES -->
+  <section id="tab-settings" class="tab">
+    <h2>Netatmo</h2>
+    <p class="small muted">Crée une app sur dev.netatmo.com puis colle ici son Client ID et son Client Secret. Ils restent sur ce téléphone.</p>
+    <label>Client ID<input id="cfg-id" autocomplete="off"></label>
+    <label>Client Secret<input id="cfg-secret" type="password" autocomplete="off"></label>
+    <p class="small muted">Adresse de retour à déclarer chez Netatmo : <code id="redirect-uri"></code></p>
+    <div class="row">
+      <button id="btn-connect" class="primary">Connecter Netatmo</button>
+      <button id="btn-sync">Mettre à jour les données</button>
+    </div>
+
+    <h2>Repères</h2>
+    <p class="small muted">Une date clé, par exemple la mise en service de la géothermie.</p>
+    <div class="row">
+      <input type="date" id="ms-date">
+      <input id="ms-label" placeholder="Ex : Mise en service géothermie">
+      <button id="ms-add">Ajouter</button>
+    </div>
+    <ul id="ms-list" class="events"></ul>
+
+    <h2>Ajouter une période passée</h2>
+    <div class="row">
+      <select id="pe-kind"><option value="geo">Géothermie</option><option value="fire">Cheminée</option></select>
+    </div>
+    <div class="row">
+      <label class="small">Début<input type="datetime-local" id="pe-on"></label>
+      <label class="small">Fin<input type="datetime-local" id="pe-off"></label>
+      <button id="pe-add">Ajouter</button>
+    </div>
+
+    <h2>Historique des périodes</h2>
+    <ul id="ev-list" class="events"></ul>
+
+    <h2>Sauvegarde</h2>
+    <p class="small muted">Tes périodes et repères sont stockés sur ce téléphone. Exporte-les de temps en temps.</p>
+    <div class="row">
+      <button id="btn-export">Exporter</button>
+      <label class="filebtn">Importer<input type="file" id="file-import" accept="application/json"></label>
+      <button id="btn-logout" class="danger">Déconnecter Netatmo</button>
+    </div>
+  </section>
+</main>
+
+<nav class="bottom">
+  <button data-tab="now" class="on">Maintenant</button>
+  <button data-tab="chart">Courbes</button>
+  <button data-tab="compare">Comparer</button>
+  <button data-tab="settings">Réglages</button>
+</nav>
+
+<script src="app.js"></script>
+</body>
+</html>
