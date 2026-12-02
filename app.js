@@ -251,7 +251,7 @@ function renderEventLists() {
 }
 
 /* ---------- rendu : Courbes ---------- */
-let chart, range = 7;
+let charts = [], range = 7, chartRun = 0;
 const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 const bandsPlugin = {
   id: 'bands',
@@ -281,39 +281,50 @@ function xTick(v, spanDays) {
   if (spanDays <= 60) return d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' });
   return d.toLocaleDateString('fr-FR', { month: 'short', year: '2-digit' });
 }
+async function seriesFor(s, begin, end, span) {
+  if (span <= 31) return (await hourly(s, begin, end)).map(r => ({ x: r[0], y: r[1] }));
+  return store.get('daily_' + s.key, { rows: [] }).rows.filter(r => r[0] >= begin).map(r => ({ x: r[0], y: r[1] }));
+}
 async function renderChart() {
-  const s = sensors().find(x => x.key === $('#chart-module').value);
-  if (!s) return;
-  const end = now(), begin = range ? end - range * DAY : (s.setup || end - 365 * DAY);
+  const ss = sensors();
+  const box = $('#charts');
+  if (!ss.length) { box.innerHTML = '<p class="muted">Connecte Netatmo dans Réglages.</p>'; return; }
+  const run = ++chartRun;
+  const end = now(), oldest = Math.min(...ss.map(s => s.setup || end - 365 * DAY));
+  const begin = range ? end - range * DAY : oldest;
   const span = (end - begin) / DAY;
-  let inPts = [], outPts = [], note = '';
-  try {
-    if (span <= 31) {
-      inPts = (await hourly(s, begin, end)).map(r => ({ x: r[0], y: r[1] }));
-      outPts = store.get('out', { h: [] }).h.filter(r => r[0] >= begin).map(r => ({ x: r[0], y: r[1] }));
-    } else {
-      inPts = store.get('daily_' + s.key, { rows: [] }).rows.filter(r => r[0] >= begin).map(r => ({ x: r[0], y: r[1] }));
-      const od = outdoorDaily();
-      outPts = [...od.entries()].map(([k, v]) => ({ x: dayStart(k), y: v })).filter(p => p.x >= begin).sort((a, b) => a.x - b.x);
-      note = 'Moyennes journalières.';
-    }
-  } catch (e) { note = e.message; }
+  let outPts, note = span > 31 ? 'Moyennes journalières.' : '';
+  if (span <= 31) outPts = store.get('out', { h: [] }).h.filter(r => r[0] >= begin).map(r => ({ x: r[0], y: r[1] }));
+  else outPts = [...outdoorDaily().entries()].map(([k, v]) => ({ x: dayStart(k), y: v })).filter(p => p.x >= begin).sort((a, b) => a.x - b.x);
+  const series = [];
+  for (const s of ss) {
+    try { series.push(await seriesFor(s, begin, end, span)); } catch (e) { series.push([]); note = e.message; }
+    if (run !== chartRun) return;
+  }
+  // même échelle verticale pour toutes les pièces, pour comparer d'un coup d'oeil
+  const ys = [...series.flat(), ...outPts].map(p => p.y).filter(Number.isFinite);
+  const yMin = ys.length ? Math.floor(Math.min(...ys)) - 1 : 0, yMax = ys.length ? Math.ceil(Math.max(...ys)) + 1 : 25;
+  charts.forEach(c => c.destroy()); charts = [];
+  box.innerHTML = ss.map((s, i) => `<h3 class="chart-title">${esc(s.name)} <span class="muted" data-cur="${i}"></span></h3><div class="chart-wrap small-chart"><canvas id="chart-${i}"></canvas></div>`).join('');
+  ss.forEach((s, i) => {
+    const pts = series[i], last = pts.length ? pts[pts.length - 1].y : null;
+    box.querySelector(`[data-cur="${i}"]`).textContent = last != null ? (span <= 31 ? 'actuel ' : 'dernier jour ') + last.toFixed(1) + '°' : '';
+    const data = { datasets: [
+      { label: s.name, data: pts, borderColor: css('--in'), backgroundColor: css('--in'), borderWidth: 2, pointRadius: 0, tension: .25, spanGaps: 2 * DAY },
+      { label: 'Extérieur (météo)', data: outPts, borderColor: css('--out'), backgroundColor: css('--out'), borderWidth: 1.5, borderDash: [5, 4], pointRadius: 0, tension: .25 },
+    ] };
+    const options = {
+      responsive: true, maintainAspectRatio: false, animation: false, parsing: false,
+      interaction: { mode: 'nearest', axis: 'x', intersect: false },
+      scales: {
+        x: { type: 'linear', min: begin, max: end, ticks: { color: css('--muted'), maxTicksLimit: 6, callback: v => xTick(v, span) }, grid: { color: css('--line') } },
+        y: { min: yMin, max: yMax, ticks: { color: css('--muted'), callback: v => v + '°' }, grid: { color: css('--line') } },
+      },
+      plugins: { legend: { display: false }, tooltip: { callbacks: { title: it => it.length ? fmtDT(it[0].parsed.x) : '', label: it => `${it.dataset.label} : ${it.parsed.y.toFixed(1)}°` } } },
+    };
+    charts.push(new Chart($('#chart-' + i), { type: 'line', data, options, plugins: [bandsPlugin] }));
+  });
   $('#chart-note').textContent = note;
-  const data = { datasets: [
-    { label: s.name, data: inPts, borderColor: css('--in'), backgroundColor: css('--in'), borderWidth: 2, pointRadius: 0, tension: .25, spanGaps: 2 * DAY },
-    { label: 'Extérieur (météo)', data: outPts, borderColor: css('--out'), backgroundColor: css('--out'), borderWidth: 1.5, borderDash: [5, 4], pointRadius: 0, tension: .25 },
-  ] };
-  const options = {
-    responsive: true, maintainAspectRatio: false, animation: false, parsing: false,
-    interaction: { mode: 'nearest', axis: 'x', intersect: false },
-    scales: {
-      x: { type: 'linear', min: begin, max: end, ticks: { color: css('--muted'), maxTicksLimit: 6, callback: v => xTick(v, span) }, grid: { color: css('--line') } },
-      y: { ticks: { color: css('--muted'), callback: v => v + '°' }, grid: { color: css('--line') } },
-    },
-    plugins: { legend: { display: false }, tooltip: { callbacks: { title: it => it.length ? fmtDT(it[0].parsed.x) : '', label: it => `${it.dataset.label} : ${it.parsed.y.toFixed(1)}°` } } },
-  };
-  if (chart) chart.destroy();
-  chart = new Chart($('#chart'), { type: 'line', data, options, plugins: [bandsPlugin] });
 }
 
 /* ---------- rendu : Comparer ---------- */
@@ -371,7 +382,7 @@ function renderCompare() {
 /* ---------- sélecteurs ---------- */
 function fillSelects() {
   const ss = sensors();
-  for (const sel of ['#chart-module', '#cmp-module']) {
+  for (const sel of ['#cmp-module']) {
     const el = $(sel), cur = el.value || store.get('sel' + sel, '');
     el.innerHTML = ss.map(s => `<option value="${esc(s.key)}">${esc(s.name)}</option>`).join('');
     if (ss.some(s => s.key === cur)) el.value = cur;
@@ -395,7 +406,6 @@ function bind() {
     document.querySelectorAll('#chart-range button').forEach(x => x.classList.toggle('on', x === b));
     range = Number(b.dataset.r); renderChart();
   });
-  $('#chart-module').onchange = (e) => { store.set('sel#chart-module', e.target.value); renderChart(); };
   $('#cmp-module').onchange = (e) => { store.set('sel#cmp-module', e.target.value); renderCompare(); };
   for (const id of ['#cmp-mode', '#cmp-milestone', '#cmp-from', '#cmp-to']) $(id).onchange = renderCompare;
   $('#cfg-id').value = cfg.id; $('#cfg-secret').value = cfg.secret;

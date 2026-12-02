@@ -41,18 +41,17 @@
   <!-- COURBES -->
   <section id="tab-chart" class="tab">
     <div class="row">
-      <select id="chart-module"></select>
       <div class="seg" id="chart-range">
         <button data-r="2">48 h</button><button data-r="7" class="on">7 j</button><button data-r="30">30 j</button><button data-r="365">1 an</button><button data-r="0">Tout</button>
       </div>
     </div>
-    <div class="chart-wrap"><canvas id="chart"></canvas></div>
     <div class="legend">
       <span><i class="sw sw-in"></i>Pièce</span>
       <span><i class="sw sw-out"></i>Extérieur (météo publique)</span>
       <span><i class="sw sw-geo"></i>Géothermie</span>
       <span><i class="sw sw-fire"></i>Cheminée</span>
     </div>
+    <div id="charts"></div>
     <p class="muted small" id="chart-note"></p>
   </section>
 

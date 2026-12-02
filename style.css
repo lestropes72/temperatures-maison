@@ -58,3 +58,6 @@ th{color:var(--muted);font-weight:500;font-size:12px}
 nav.bottom{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--panel);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
 nav.bottom button{flex:1;border:0;border-radius:0;background:none;padding:16px 4px;color:var(--muted);font-size:13px}
 nav.bottom button.on{color:var(--accent);font-weight:600}
+.chart-title{font-size:15px;margin:16px 0 0;font-weight:600}
+.chart-title .muted{font-weight:400;font-size:13px}
+.chart-wrap.small-chart{height:200px}
