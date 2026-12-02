@@ -66,3 +66,5 @@ nav.bottom button.on{color:var(--accent);font-weight:600}
 .daynav{justify-content:space-between;align-items:center}
 .daynav span{font-weight:600}
 .daynav button:disabled{opacity:.35}
+.diffsel{align-items:center}.diffsel span{color:var(--muted);font-size:13px}
+[hidden]{display:none!important}

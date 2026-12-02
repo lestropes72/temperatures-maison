@@ -300,7 +300,7 @@ async function seriesFor(s, begin, end, span) {
 }
 const ROOM_COLORS = ['#4f8cff', '#c77dff', '#f2c94c', '#ff6b9a', '#56ccf2'];
 async function renderChart() {
-  if (!$('#chart') || !$('#chart-out') || !$('#chart-legend')) return;
+  if (!$('#chart') || !$('#chart-out') || !$('#chart-diff') || !$('#chart-legend')) return;
   const ss = sensors();
   if (!ss.length) { $('#chart-note').textContent = 'Connecte Netatmo dans Réglages.'; return; }
   const run = ++chartRun;
@@ -325,6 +325,21 @@ async function renderChart() {
     const c = ROOM_COLORS[i % ROOM_COLORS.length];
     datasets.push({ label: ss[i].name, data: pts, borderColor: c, backgroundColor: c, borderWidth: 2, pointRadius: 0, tension: .25, spanGaps: 2 * DAY });
   }
+  // écart entre deux pièces (A moins B), points appariés au plus proche dans le temps
+  const ia = ss.findIndex(s => s.key === $('#diff-a').value), ib = ss.findIndex(s => s.key === $('#diff-b').value);
+  const diffPts = [];
+  if (ia >= 0 && ib >= 0 && ia !== ib) {
+    const A = datasets[ia].data, B = datasets[ib].data, tol = span <= 31 ? 40 * 60 : 12 * HOUR;
+    let j = 0;
+    for (const p of A) {
+      while (j + 1 < B.length && Math.abs(B[j + 1].x - p.x) <= Math.abs(B[j].x - p.x)) j++;
+      if (B[j] && Math.abs(B[j].x - p.x) <= tol) diffPts.push({ x: p.x, y: Math.round((p.y - B[j].y) * 10) / 10 });
+    }
+  }
+  const lastD = diffPts.length ? diffPts[diffPts.length - 1].y : null;
+  $('#diff-cur').textContent = lastD != null ? 'dernier écart ' + (lastD > 0 ? '+' : '') + lastD.toFixed(1) + '°' : '';
+  const diffSet = { label: 'Écart', data: diffPts, borderColor: '#e8e8e8', backgroundColor: '#e8e8e8', borderWidth: 2, pointRadius: 0, tension: .25, spanGaps: 2 * DAY,
+    fill: { target: { value: 0 }, above: 'rgba(255,122,61,.18)', below: 'rgba(79,140,255,.18)' } };
   const outSet = { label: 'Dehors (météo)', data: outPts, borderColor: css('--out'), backgroundColor: css('--out'), borderWidth: 2, pointRadius: 0, tension: .25 };
   $('#chart-legend').innerHTML = [...datasets, outSet].map(d => {
     const last = d.data.length ? d.data[d.data.length - 1].y : null;
@@ -346,6 +361,7 @@ async function renderChart() {
   charts.forEach(c => c.destroy());
   charts = [
     new Chart($('#chart'), { type: 'line', data: { datasets }, options: mkOptions(true, 34), plugins: [bandsPlugin] }),
+    new Chart($('#chart-diff'), { type: 'line', data: { datasets: [diffSet] }, options: (o => { o.scales.y = { ...o.scales.y, ticks: { ...o.scales.y.ticks, callback: v => (v > 0 ? '+' : '') + Number(v).toFixed(Number.isInteger(v) ? 0 : 1) + '°' }, grid: { color: c => c.tick && c.tick.value === 0 ? css('--muted') : css('--line') } }; return o; })(mkOptions(false, 6)), plugins: [bandsPlugin] }),
     new Chart($('#chart-out'), { type: 'line', data: { datasets: [outSet] }, options: mkOptions(false, 6), plugins: [bandsPlugin] }),
   ];
   $('#chart-note').textContent = note;
@@ -423,6 +439,12 @@ function fillSelects() {
     el.innerHTML = ss.map(s => `<option value="${esc(s.key)}">${esc(s.name)}</option>`).join('');
     if (ss.some(s => s.key === cur)) el.value = cur;
   }
+  for (const [sel, pick] of [['#diff-a', s => s.type === 'NAModule1'], ['#diff-b', s => s.type === 'NAMain']]) {
+    const el = $(sel); if (!el) continue;
+    const cur = store.get('sel' + sel, '') || (ss.find(pick) || {}).key || '';
+    el.innerHTML = ss.map(s => `<option value="${esc(s.key)}">${esc(s.name)}</option>`).join('');
+    if (ss.some(s => s.key === cur)) el.value = cur;
+  }
   const m = $('#cmp-milestone'), cur = m.value;
   m.innerHTML = milestones.map(x => `<option value="${esc(x.date)}">${esc(x.date)} · ${esc(x.label)}</option>`).join('');
   if (cur) m.value = cur;
@@ -442,6 +464,7 @@ function bind() {
     document.querySelectorAll('#chart-range button').forEach(x => x.classList.toggle('on', x === b));
     range = Number(b.dataset.r); dayOffset = 0; renderChart();
   });
+  for (const id of ['#diff-a', '#diff-b']) $(id).onchange = (e) => { store.set('sel' + id, e.target.value); renderChart(); };
   $('#day-prev').onclick = () => { dayOffset++; renderChart(); };
   $('#day-next').onclick = () => { if (dayOffset > 0) { dayOffset--; renderChart(); } };
   $('#cmp-module').onchange = (e) => { store.set('sel#cmp-module', e.target.value); renderCompare(); };

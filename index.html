@@ -8,7 +8,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="style.css?v=9">
 <script src="chart.umd.js"></script>
 </head>
 <body>
@@ -49,6 +49,10 @@
     <h3 class="chart-title">Pièces</h3>
     <div class="chart-wrap tall"><canvas id="chart"></canvas></div>
     <div class="legend" id="chart-legend"></div>
+    <h3 class="chart-title">Écart entre deux pièces <span class="muted" id="diff-cur"></span></h3>
+    <div class="row diffsel"><select id="diff-a"></select><span>moins</span><select id="diff-b"></select></div>
+    <div class="chart-wrap small-chart"><canvas id="chart-diff"></canvas></div>
+    <p class="small muted">Au-dessus de 0 (orange) : la première pièce est plus chaude. En dessous (bleu) : elle est plus froide.</p>
     <h3 class="chart-title">Dehors <span class="muted">météo publique</span></h3>
     <div class="chart-wrap small-chart"><canvas id="chart-out"></canvas></div>
     <p class="muted small" id="chart-note"></p>
@@ -129,6 +133,6 @@
   <button data-tab="settings">Réglages</button>
 </nav>
 
-<script src="app.js?v=8"></script>
+<script src="app.js?v=9"></script>
 </body>
 </html>
